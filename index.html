@@ -71,7 +71,7 @@
     let currentQuizWords = [];
     let currentIndex = 0;
     let wrongAnswers = [];
-    const WORDS_PER_ROUND = 40;
+    const WORDS_PER_ROUND = 50;
 
     // DOM 요소
     const setupScreen = document.getElementById('setup-screen');
@@ -209,7 +209,7 @@
 
         currentRoundLabel = `단어공부 ${selectedRound}회차`;
 
-        // 40개 단어 랜덤 섞기
+        // 회차 단어를 랜덤 섞기
         currentQuizWords = shuffle([...targetWords]);
         currentIndex = 0;
         wrongAnswers = [];

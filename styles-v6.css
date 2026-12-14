@@ -212,4 +212,11 @@ button:hover {
 
 .result-user {
     color: #999;
+    display: block;
+    padding-left: 1.5em;
+}
+
+.result-ipa {
+    color: #777;
+    font-family: "Lucida Sans Unicode", "Arial Unicode MS", "Segoe UI", sans-serif;
 }

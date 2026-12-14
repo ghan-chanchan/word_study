@@ -334,7 +334,8 @@
             const pron = pronunciations[item.word.toLowerCase()];
             div.innerHTML = `${item.isCorrect ? '⭕' : '❌'} <span class="result-no">${item.no}.</span> `
                 + `<strong>${escapeHTML(item.word)}</strong>`
-                + (pron ? ` <span class="result-pron">[${escapeHTML(pron)}]</span>` : '')
+                + (pron?.ko ? ` <span class="result-pron">[${escapeHTML(pron.ko)}]</span>` : '')
+                + (pron?.ipa ? ` <span class="result-ipa">${escapeHTML(pron.ipa)}</span>` : '')
                 + ` : ${escapeHTML(item.meaning)}`
                 + (item.isCorrect ? '' : ` <span class="result-user">(내가 쓴 답: ${escapeHTML(item.user)})</span>`);
             wrongContainer.appendChild(div);
@@ -347,16 +348,17 @@
         return span.innerHTML;
     }
 
-    // 한글 발음 로드 (word,발음). 없어도 앱은 동작
+    // 한글 발음·발음기호 로드 (단어,한글발음,발음기호). 없어도 앱은 동작
     async function loadPronunciations() {
         try {
             const response = await fetch(`pronunciations.csv?v=${Date.now()}`, { cache: 'no-store' });
             if (!response.ok) return;
             const text = await response.text();
             text.trim().split('\n').forEach(line => {
-                const index = line.indexOf(',');
-                if (index > 0) {
-                    pronunciations[line.slice(0, index).trim().toLowerCase()] = line.slice(index + 1).trim();
+                // 형식: 단어,한글발음,발음기호
+                const [word, ko, ipa] = line.split(',').map(part => part.trim());
+                if (word) {
+                    pronunciations[word.toLowerCase()] = { ko, ipa };
                 }
             });
         } catch (error) {

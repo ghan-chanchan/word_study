@@ -175,7 +175,7 @@ button:hover {
 
 .wrong-list {
     text-align: left;
-    max-height: 200px;
+    max-height: 400px;
     overflow-y: auto;
     border-top: 1px solid #ddd;
     padding-top: 10px;
@@ -186,4 +186,30 @@ button:hover {
     padding: 6px 0;
     color: #e74c3c;
     font-size: 14px;
+}
+
+.result-item {
+    padding: 6px 0;
+    font-size: 14px;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.result-item.correct {
+    color: #2e7d32;
+}
+
+.result-item.wrong {
+    color: #e74c3c;
+}
+
+.result-no {
+    color: #999;
+}
+
+.result-pron {
+    color: #555;
+}
+
+.result-user {
+    color: #999;
 }

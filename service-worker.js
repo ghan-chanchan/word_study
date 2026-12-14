@@ -6,7 +6,8 @@ const APP_SHELL = [
     './manifest.webmanifest',
     './icon.svg',
     './words.csv',
-    './test.csv'
+    './test.csv',
+    './pronunciations.csv'
 ];
 
 self.addEventListener('install', (event) => {

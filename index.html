@@ -71,7 +71,10 @@
     let currentQuizWords = [];
     let currentIndex = 0;
     let wrongAnswers = [];
+    let quizResults = [];
+    let pronunciations = {};
     const WORDS_PER_ROUND = 50;
+    const WORDS_PER_PART = 25; // 한 회차를 25개씩 나눠 1-1, 1-2 로 테스트
 
     // DOM 요소
     const setupScreen = document.getElementById('setup-screen');
@@ -152,14 +155,18 @@
             return;
         }
 
+        const partsPerRound = WORDS_PER_ROUND / WORDS_PER_PART;
         for (let i = 1; i <= totalRounds; i++) {
-            const startNo = (i - 1) * WORDS_PER_ROUND + 1;
-            const endNo = Math.min(i * WORDS_PER_ROUND, totalCount);
-            
-            const option = document.createElement('option');
-            option.value = i;
-            option.textContent = `${i}회차 (No. ${startNo} ~ ${endNo})`;
-            roundSelect.appendChild(option);
+            for (let p = 1; p <= partsPerRound; p++) {
+                const startNo = (i - 1) * WORDS_PER_ROUND + (p - 1) * WORDS_PER_PART + 1;
+                if (startNo > totalCount) break;
+                const endNo = Math.min(startNo + WORDS_PER_PART - 1, totalCount);
+
+                const option = document.createElement('option');
+                option.value = `${i}-${p}`;
+                option.textContent = `${i}-${p}회차 (No. ${startNo} ~ ${endNo})`;
+                roundSelect.appendChild(option);
+            }
         }
 
         startBtn.disabled = false;
@@ -175,10 +182,14 @@
 
         sessions.sort((first, second) => Number(first) - Number(second));
         sessions.forEach(session => {
-            const option = document.createElement('option');
-            option.value = session;
-            option.textContent = `${session}회차`;
-            practiceRoundSelect.appendChild(option);
+            const count = practiceWords.filter(item => item.session === session).length;
+            const parts = Math.ceil(count / WORDS_PER_PART);
+            for (let p = 1; p <= parts; p++) {
+                const option = document.createElement('option');
+                option.value = `${session}-${p}`;
+                option.textContent = `${session}-${p}회차`;
+                practiceRoundSelect.appendChild(option);
+            }
         });
         practiceStartBtn.disabled = false;
     }
@@ -195,9 +206,9 @@
     // 테스트 시작
     function startQuiz() {
         currentMode = 'word-study';
-        const selectedRound = parseInt(roundSelect.value);
-        const startNo = (selectedRound - 1) * WORDS_PER_ROUND + 1;
-        const endNo = selectedRound * WORDS_PER_ROUND;
+        const [selectedRound, selectedPart] = roundSelect.value.split('-').map(Number);
+        const startNo = (selectedRound - 1) * WORDS_PER_ROUND + (selectedPart - 1) * WORDS_PER_PART + 1;
+        const endNo = startNo + WORDS_PER_PART - 1;
 
         // 선택한 회차에 해당하는 단어 추출
         const targetWords = allWords.filter(item => item.no >= startNo && item.no <= endNo);
@@ -207,12 +218,13 @@
             return;
         }
 
-        currentRoundLabel = `단어공부 ${selectedRound}회차`;
+        currentRoundLabel = `단어공부 ${selectedRound}-${selectedPart}회차`;
 
         // 회차 단어를 랜덤 섞기
         currentQuizWords = shuffle([...targetWords]);
         currentIndex = 0;
         wrongAnswers = [];
+        quizResults = [];
 
         // 화면 전환
         setupScreen.classList.remove('active');
@@ -223,19 +235,24 @@
 
     function startPracticeQuiz() {
         currentMode = 'practice';
-        const selectedSession = practiceRoundSelect.value;
-        const targetWords = practiceWords.filter(item => item.session === selectedSession);
+        const [selectedSession, selectedPart] = practiceRoundSelect.value.split('-');
+        const partIndex = Number(selectedPart) - 1;
+        const targetWords = practiceWords
+            .filter(item => item.session === selectedSession)
+            .sort((a, b) => a.no - b.no)
+            .slice(partIndex * WORDS_PER_PART, (partIndex + 1) * WORDS_PER_PART);
 
         if (targetWords.length === 0) {
             alert('해당 회차에 단어가 없습니다.');
             return;
         }
 
-        currentRoundLabel = `실전voca ${selectedSession}회차`;
+        currentRoundLabel = `실전voca ${selectedSession}-${selectedPart}회차`;
 
         currentQuizWords = shuffle([...targetWords]);
         currentIndex = 0;
         wrongAnswers = [];
+        quizResults = [];
         practiceSetupScreen.classList.remove('active');
         quizScreen.classList.add('active');
         showQuestion();
@@ -267,6 +284,14 @@
 
         if (userAnswer === '') return;
 
+        quizResults.push({
+            no: currentWord.no,
+            word: currentWord.word,
+            meaning: currentWord.meaning,
+            user: answerInput.value.trim(),
+            isCorrect: userAnswer === correctAnswer
+        });
+
         // 오답 처리
         if (userAnswer !== correctAnswer) {
             wrongAnswers.push({
@@ -294,19 +319,47 @@
                                 <span style="color: #e74c3c;">(틀린 개수: ${wrongCount}개)</span>`;
 
         wrongContainer.innerHTML = '';
-        if (wrongCount > 0) {
-            const title = document.createElement('h4');
-            title.textContent = "❌ 틀린 단어 목록";
-            wrongContainer.appendChild(title);
-
-            wrongAnswers.forEach(item => {
-                const div = document.createElement('div');
-                div.className = 'wrong-item';
-                div.innerHTML = `<strong>${item.meaning}</strong> : ${item.correct} <span style="color:#999;">(내가 쓴 답: ${item.user || '미입력'})</span>`;
-                wrongContainer.appendChild(div);
-            });
-        } else {
+        if (wrongCount === 0) {
             wrongContainer.innerHTML = '<p style="color: #4CAF50;">🎉 모두 맞췄습니다!</p>';
+        }
+
+        const title = document.createElement('h4');
+        title.textContent = '📋 전체 결과 (번호순)';
+        wrongContainer.appendChild(title);
+
+        [...quizResults].sort((a, b) => a.no - b.no).forEach(item => {
+            const div = document.createElement('div');
+            div.className = `result-item ${item.isCorrect ? 'correct' : 'wrong'}`;
+            const pron = pronunciations[item.word.toLowerCase()];
+            div.innerHTML = `${item.isCorrect ? '⭕' : '❌'} <span class="result-no">${item.no}.</span> `
+                + `<strong>${escapeHTML(item.word)}</strong>`
+                + (pron ? ` <span class="result-pron">[${escapeHTML(pron)}]</span>` : '')
+                + ` : ${escapeHTML(item.meaning)}`
+                + (item.isCorrect ? '' : ` <span class="result-user">(내가 쓴 답: ${escapeHTML(item.user)})</span>`);
+            wrongContainer.appendChild(div);
+        });
+    }
+
+    function escapeHTML(text) {
+        const span = document.createElement('span');
+        span.textContent = text;
+        return span.innerHTML;
+    }
+
+    // 한글 발음 로드 (word,발음). 없어도 앱은 동작
+    async function loadPronunciations() {
+        try {
+            const response = await fetch(`pronunciations.csv?v=${Date.now()}`, { cache: 'no-store' });
+            if (!response.ok) return;
+            const text = await response.text();
+            text.trim().split('\n').forEach(line => {
+                const index = line.indexOf(',');
+                if (index > 0) {
+                    pronunciations[line.slice(0, index).trim().toLowerCase()] = line.slice(index + 1).trim();
+                }
+            });
+        } catch (error) {
+            console.error('발음 파일 로드 실패:', error);
         }
     }
 
@@ -376,6 +429,7 @@
 
         allWords = await loadCSV('words.csv');
         practiceWords = await loadCSV('test.csv');
+        loadPronunciations();
         initRoundSelect();
         initPracticeRoundSelect();
     });
